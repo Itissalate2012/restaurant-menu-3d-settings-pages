@@ -78,6 +78,10 @@ function initTableIdentity() {
     inputTableEl.value = initialTable;
     localStorage.setItem('atelier3d_table', initialTable);
   }
+  if (urlTable) {
+    inputTableEl.readOnly = true;
+    inputTableEl.title = 'Numéro de table verrouillé par QR code';
+  }
   updateTableBadge();
 }
 

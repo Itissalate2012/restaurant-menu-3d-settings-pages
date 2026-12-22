@@ -1,5 +1,8 @@
 import { openReceiptModal, buildConsolidatedTableOrder } from './utils/receipt.js';
 import { fetchOrders as fetchStoreOrders, updateOrderStatus, settleTable } from './utils/orderStore.js';
+import { requireStaffAuth } from './utils/staffAuth.js';
+
+requireStaffAuth();
 
 const tablesSummaryEl = document.getElementById('tables-summary');
 const tablesSummaryListEl = document.getElementById('tables-summary-list');

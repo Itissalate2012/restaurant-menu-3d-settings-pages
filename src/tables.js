@@ -1,4 +1,7 @@
 import { renderBarcodeSVG, renderQRCodeSVG } from './utils/codes.js';
+import { requireStaffAuth } from './utils/staffAuth.js';
+
+requireStaffAuth();
 
 const startInput = document.getElementById('table-start');
 const endInput = document.getElementById('table-end');
