@@ -1,6 +1,11 @@
 import { FIREBASE_CONFIG } from '../config/firebase.js';
+import { SUPABASE_CONFIG } from '../config/supabase.js';
 
 const LOCAL_KEY = 'atelier3d_orders_fallback';
+
+function isSupabaseEnabled() {
+  return Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
+}
 
 function isFirebaseEnabled() {
   return Boolean(FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.apiKey);
@@ -9,6 +14,19 @@ function isFirebaseEnabled() {
 function isLocalServer() {
   const h = window.location.hostname;
   return h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.endsWith('.lhr.life');
+}
+
+function supabaseHeaders(extra = {}) {
+  return {
+    apikey: SUPABASE_CONFIG.anonKey,
+    Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+    'Content-Type': 'application/json',
+    ...extra
+  };
+}
+
+function supabaseOrdersUrl() {
+  return `${SUPABASE_CONFIG.url.replace(/\/$/, '')}/rest/v1/orders`;
 }
 
 function firestoreBaseUrl() {
@@ -59,25 +77,49 @@ function saveLocalOrders(orders) {
 }
 
 export async function createOrder(payload) {
+  const newOrder = {
+    id: `CMD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+    table: payload.table || 'Comptoir',
+    customerName: payload.customerName || '',
+    sessionId: payload.sessionId || '',
+    items: payload.items || [],
+    total: Number(payload.total || 0),
+    notes: payload.notes || '',
+    status: 'nouvelle',
+    createdAt: Date.now()
+  };
+
+  if (isSupabaseEnabled()) {
+    const res = await fetch(supabaseOrdersUrl(), {
+      method: 'POST',
+      headers: supabaseHeaders({ Prefer: 'return=representation' }),
+      body: JSON.stringify({
+        id: newOrder.id,
+        table_num: String(newOrder.table),
+        customer_name: newOrder.customerName,
+        session_id: newOrder.sessionId,
+        items: newOrder.items,
+        total: newOrder.total,
+        notes: newOrder.notes,
+        status: newOrder.status,
+        created_at: newOrder.createdAt
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Erreur Supabase: ${errText}`);
+    }
+    return newOrder;
+  }
+
   if (isFirebaseEnabled()) {
-    const order = {
-      id: `CMD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      table: payload.table || 'Comptoir',
-      customerName: payload.customerName || '',
-      sessionId: payload.sessionId || '',
-      items: payload.items || [],
-      total: Number(payload.total || 0),
-      notes: payload.notes || '',
-      status: 'nouvelle',
-      createdAt: Date.now()
-    };
-    const res = await fetch(`${firestoreBaseUrl()}/${order.id}?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`, {
+    const res = await fetch(`${firestoreBaseUrl()}/${newOrder.id}?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(toFirestoreFields(order))
+      body: JSON.stringify(toFirestoreFields(newOrder))
     });
     if (!res.ok) throw new Error('Erreur Firestore lors de l’envoi');
-    return order;
+    return newOrder;
   }
 
   if (isLocalServer()) {
@@ -91,28 +133,33 @@ export async function createOrder(payload) {
     return data.order;
   }
 
-  // Fallback localStorage (mode démo statique)
-  const order = {
-    id: `CMD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-    table: payload.table || 'Comptoir',
-    customerName: payload.customerName || '',
-    sessionId: payload.sessionId || '',
-    items: payload.items || [],
-    total: Number(payload.total || 0),
-    notes: payload.notes || '',
-    status: 'nouvelle',
-    createdAt: Date.now()
-  };
   const all = loadLocalOrders();
-  all.unshift(order);
+  all.unshift(newOrder);
   saveLocalOrders(all);
-  return order;
+  return newOrder;
 }
 
 export async function fetchOrders({ table, sessionId } = {}) {
   let orders = [];
 
-  if (isFirebaseEnabled()) {
+  if (isSupabaseEnabled()) {
+    const res = await fetch(`${supabaseOrdersUrl()}?status=neq.payee&order=created_at.desc`, {
+      headers: supabaseHeaders()
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    orders = rows.map((r) => ({
+      id: r.id,
+      table: r.table_num,
+      customerName: r.customer_name || '',
+      sessionId: r.session_id || '',
+      items: r.items || [],
+      total: Number(r.total || 0),
+      notes: r.notes || '',
+      status: r.status || 'nouvelle',
+      createdAt: Number(r.created_at || Date.now())
+    }));
+  } else if (isFirebaseEnabled()) {
     const res = await fetch(`${firestoreBaseUrl()}?pageSize=100&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`);
     if (!res.ok) return [];
     const data = await res.json();
@@ -140,6 +187,15 @@ export async function fetchOrders({ table, sessionId } = {}) {
 }
 
 export async function updateOrderStatus(orderId, status) {
+  if (isSupabaseEnabled()) {
+    await fetch(`${supabaseOrdersUrl()}?id=eq.${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({ status })
+    });
+    return;
+  }
+
   if (isFirebaseEnabled()) {
     const url = `${firestoreBaseUrl()}/${encodeURIComponent(orderId)}?updateMask.fieldPaths=status&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`;
     await fetch(url, {
@@ -166,6 +222,15 @@ export async function updateOrderStatus(orderId, status) {
 }
 
 export async function settleTable(tableName) {
+  if (isSupabaseEnabled()) {
+    await fetch(`${supabaseOrdersUrl()}?table_num=eq.${encodeURIComponent(tableName)}&status=neq.payee`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({ status: 'payee' })
+    });
+    return;
+  }
+
   if (isFirebaseEnabled()) {
     const orders = await fetchOrders({ table: tableName });
     await Promise.all(orders.map((o) => updateOrderStatus(o.id, 'payee')));
