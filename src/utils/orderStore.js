@@ -139,11 +139,12 @@ export async function createOrder(payload) {
   return newOrder;
 }
 
-export async function fetchOrders({ table, sessionId } = {}) {
+export async function fetchOrders({ table, sessionId, includePaid = false } = {}) {
   let orders = [];
 
   if (isSupabaseEnabled()) {
-    const res = await fetch(`${supabaseOrdersUrl()}?status=neq.payee&order=created_at.desc`, {
+    const filter = includePaid ? '' : 'status=neq.payee&';
+    const res = await fetch(`${supabaseOrdersUrl()}?${filter}order=created_at.desc`, {
       headers: supabaseHeaders()
     });
     if (!res.ok) return [];
@@ -160,12 +161,13 @@ export async function fetchOrders({ table, sessionId } = {}) {
       createdAt: Number(r.created_at || Date.now())
     }));
   } else if (isFirebaseEnabled()) {
-    const res = await fetch(`${firestoreBaseUrl()}?pageSize=100&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`);
+    const res = await fetch(`${firestoreBaseUrl()}?pageSize=200&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`);
     if (!res.ok) return [];
     const data = await res.json();
     orders = (data.documents || []).map(fromFirestoreDoc).sort((a, b) => b.createdAt - a.createdAt);
   } else if (isLocalServer()) {
     const params = new URLSearchParams();
+    if (includePaid) params.set('includePaid', '1');
     if (table) params.set('table', table);
     else if (sessionId) params.set('sessionId', sessionId);
     const res = await fetch(`/api/orders?${params.toString()}`);
@@ -176,7 +178,9 @@ export async function fetchOrders({ table, sessionId } = {}) {
     orders = loadLocalOrders();
   }
 
-  orders = orders.filter((o) => o.status !== 'payee');
+  if (!includePaid) {
+    orders = orders.filter((o) => o.status !== 'payee');
+  }
   if (table) {
     return orders.filter((o) => String(o.table || '').toLowerCase() === String(table).trim().toLowerCase());
   }

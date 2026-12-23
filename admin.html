@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>L'Atelier 3D — Espace Gérant & Récapitulatif</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/admin.css" />
+  </head>
+  <body>
+    <header class="admin-header no-print">
+      <div class="admin-brand">
+        <span class="admin-badge">PRO</span>
+        <div>
+          <h1>Espace Gérant — Récapitulatif</h1>
+          <p>Tableau de bord financier & suivi des ventes en direct</p>
+        </div>
+      </div>
+
+      <div class="admin-nav">
+        <a href="./cuisine.html" class="nav-pill">🍳 Cuisine</a>
+        <a href="./tables.html" class="nav-pill">🏷️ Tables</a>
+        <button id="btn-logout" class="nav-pill danger-pill" type="button">Déconnexion</button>
+      </div>
+    </header>
+
+    <main class="admin-container">
+      <section class="toolbar no-print">
+        <div class="filter-group">
+          <label for="filter-date">Journée :</label>
+          <input id="filter-date" type="date" />
+          <button id="btn-today" class="btn-secondary" type="button">Aujourd'hui</button>
+          <button id="btn-all-dates" class="btn-secondary" type="button">Tout l'historique</button>
+        </div>
+
+        <div class="export-group">
+          <button id="btn-refresh" class="btn-secondary" type="button">⟳ Actualiser</button>
+          <button id="btn-export-csv" class="btn-secondary" type="button">⬇ Export CSV</button>
+          <button id="btn-print-report" class="btn-primary" type="button">🖨️ Imprimer le récap</button>
+        </div>
+      </section>
+
+      <p id="report-period-label" class="period-label"></p>
+
+      <!-- KPIs -->
+      <section class="kpi-grid">
+        <article class="kpi-card highlight">
+          <span class="kpi-label">Chiffre d'affaires Total</span>
+          <strong id="kpi-total-ca" class="kpi-value">0 DH</strong>
+          <span id="kpi-orders-count" class="kpi-sub">0 commande(s)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Encaissé (Payées)</span>
+          <strong id="kpi-paid-ca" class="kpi-value green">0 DH</strong>
+          <span id="kpi-paid-count" class="kpi-sub">0 commande(s)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">En cours (À encaisser)</span>
+          <strong id="kpi-pending-ca" class="kpi-value gold">0 DH</strong>
+          <span id="kpi-pending-count" class="kpi-sub">0 commande(s)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Ticket Moyen</span>
+          <strong id="kpi-avg-ticket" class="kpi-value">0 DH</strong>
+          <span id="kpi-top-dish" class="kpi-sub">Meilleur plat : —</span>
+        </article>
+      </section>
+
+      <div class="two-cols">
+        <!-- Top Plats -->
+        <section class="panel">
+          <h2>Top Plats Vendus</h2>
+          <div id="top-dishes-list" class="top-list"></div>
+        </section>
+
+        <!-- Résumé par table -->
+        <section class="panel">
+          <h2>Activité par Table</h2>
+          <div id="tables-recap-list" class="top-list"></div>
+        </section>
+      </div>
+
+      <!-- Journal des commandes -->
+      <section class="panel">
+        <h2>Journal des Commandes</h2>
+        <div class="table-wrap">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Heure</th>
+                <th>Ticket</th>
+                <th>Table / Client</th>
+                <th>Plats commandés</th>
+                <th>Total</th>
+                <th>Statut</th>
+                <th class="no-print">Action</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sécurité -->
+      <section class="panel no-print">
+        <h2>Sécurité & Accès</h2>
+        <div class="security-grid">
+          <form id="form-change-pin" class="sec-form">
+            <label for="new-pin-input">Nouveau Code PIN (Cuisine & Tables)</label>
+            <div class="sec-row">
+              <input id="new-pin-input" type="password" inputmode="numeric" minlength="4" maxlength="12" placeholder="Nouveau PIN" required />
+              <button class="btn-secondary" type="submit">Enregistrer PIN</button>
+            </div>
+            <span id="pin-feedback" class="sec-feedback"></span>
+          </form>
+
+          <form id="form-change-pass" class="sec-form">
+            <label for="new-pass-input">Nouveau Mot de passe Gérant</label>
+            <div class="sec-row">
+              <input id="new-pass-input" type="password" minlength="4" maxlength="32" placeholder="Nouveau mot de passe" required />
+              <button class="btn-secondary" type="submit">Enregistrer</button>
+            </div>
+            <span id="pass-feedback" class="sec-feedback"></span>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./src/admin.js"></script>
+  </body>
+</html>
