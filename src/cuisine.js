@@ -1,11 +1,7 @@
-import { openReceiptModal, buildConsolidatedTableOrder } from './utils/receipt.js';
-import { fetchOrders as fetchStoreOrders, updateOrderStatus, settleTable } from './utils/orderStore.js';
+import { fetchOrders as fetchStoreOrders, updateOrderStatus } from './utils/orderStore.js';
 import { requireStaffAuth } from './utils/staffAuth.js';
 
 requireStaffAuth();
-
-const tablesSummaryEl = document.getElementById('tables-summary');
-const tablesSummaryListEl = document.getElementById('tables-summary-list');
 
 const listNewEl = document.getElementById('list-new');
 const listPrepEl = document.getElementById('list-prep');
@@ -75,15 +71,10 @@ function renderTicket(order, actionLabel, actionClass, nextStatus) {
         <button class="ticket-btn ${actionClass}" data-order-id="${order.id}" data-next="${nextStatus}" type="button">
           ${actionLabel}
         </button>
-        <button class="ticket-btn" style="width:auto;padding:10px 14px;background:#2f2a24;color:#d4af37;border:1px solid rgba(212,175,55,0.35);" data-receipt-order="${order.id}" type="button" title="Ticket de paiement">
-          🧾
-        </button>
       </div>
     </article>
   `;
 }
-
-let lastOrders = [];
 
 function renderColumn(container, orders, actionLabel, actionClass, nextStatus) {
   if (orders.length === 0) {
@@ -99,19 +90,11 @@ function renderColumn(container, orders, actionLabel, actionClass, nextStatus) {
       updateStatus(btn.dataset.orderId, btn.dataset.next);
     });
   });
-
-  container.querySelectorAll('[data-receipt-order]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const found = lastOrders.find((o) => o.id === btn.dataset.receiptOrder);
-      if (found) openReceiptModal(found);
-    });
-  });
 }
 
 async function fetchOrders() {
   try {
     const orders = await fetchStoreOrders();
-    lastOrders = orders;
 
     if (!firstLoad) {
       const hasNew = orders.some((o) => o.status === 'nouvelle' && !knownOrderIds.has(o.id));
@@ -131,56 +114,9 @@ async function fetchOrders() {
     renderColumn(listNewEl, nouvelles, 'Commencer la préparation', 'btn-start', 'en_preparation');
     renderColumn(listPrepEl, enPrep, 'Marquer prête à servir', 'btn-ready', 'prete');
     renderColumn(listReadyEl, pretes, 'Commande servie ✓', 'btn-served', 'servie');
-    renderTablesSummary(orders);
   } catch {
     // Ignore transient network errors
   }
-}
-
-function renderTablesSummary(orders) {
-  const byTable = new Map();
-  for (const o of orders) {
-    const t = String(o.table || 'Comptoir');
-    if (!byTable.has(t)) byTable.set(t, []);
-    byTable.get(t).push(o);
-  }
-
-  if (byTable.size === 0) {
-    tablesSummaryEl.classList.add('hidden');
-    return;
-  }
-
-  tablesSummaryEl.classList.remove('hidden');
-  tablesSummaryListEl.innerHTML = Array.from(byTable.entries())
-    .map(([tableName, tableOrders]) => {
-      const total = tableOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-      return `
-        <div class="table-sum-pill">
-          <span>Table <strong>${tableName}</strong> (${tableOrders.length} cmd) : <strong>${total} DH</strong></span>
-          <button class="sum-btn sum-btn-receipt" data-table-receipt="${tableName}" type="button">🧾 Addition</button>
-          <button class="sum-btn sum-btn-settle" data-table-settle="${tableName}" type="button">✓ Encaisser</button>
-        </div>
-      `;
-    })
-    .join('');
-
-  tablesSummaryListEl.querySelectorAll('[data-table-receipt]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const t = btn.dataset.tableReceipt;
-      const tableOrders = byTable.get(t) || [];
-      if (tableOrders.length > 0) {
-        openReceiptModal(buildConsolidatedTableOrder(t, tableOrders));
-      }
-    });
-  });
-
-  tablesSummaryListEl.querySelectorAll('[data-table-settle]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const t = btn.dataset.tableSettle;
-      await settleTable(t);
-      await fetchOrders();
-    });
-  });
 }
 
 fetchOrders();
