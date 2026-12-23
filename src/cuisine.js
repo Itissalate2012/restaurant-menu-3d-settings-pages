@@ -1,7 +1,14 @@
 import { fetchOrders as fetchStoreOrders, updateOrderStatus } from './utils/orderStore.js';
 import { requireStaffAuth } from './utils/staffAuth.js';
+import { loadWaiters, DEFAULT_WAITERS } from './utils/catalogStore.js';
 
 requireStaffAuth();
+
+let waitersList = [...DEFAULT_WAITERS];
+const selectedWaiters = new Map();
+loadWaiters().then((loaded) => {
+  if (loaded && loaded.length > 0) waitersList = loaded;
+});
 
 const listNewEl = document.getElementById('list-new');
 const listPrepEl = document.getElementById('list-prep');
@@ -39,8 +46,8 @@ function formatElapsed(ts) {
   return `il y a ${min} min`;
 }
 
-async function updateStatus(orderId, status) {
-  await updateOrderStatus(orderId, status);
+async function updateStatus(orderId, status, extra = {}) {
+  await updateOrderStatus(orderId, status, extra);
   await fetchOrders();
 }
 
@@ -48,6 +55,19 @@ function renderTicket(order, actionLabel, actionClass, nextStatus) {
   const requester = order.customerName
     ? `Table ${order.table} • ${order.customerName}`
     : `Table ${order.table}`;
+
+  const currentWaiter = selectedWaiters.get(order.id) || waitersList[0] || '';
+  const waiterSelectHtml =
+    nextStatus === 'servie'
+      ? `
+      <select class="waiter-assign-select" data-waiter-for="${order.id}" aria-label="Attribuer à un serveur"
+        style="background:#181613;color:#f5efe6;border:1px solid rgba(212,175,55,0.35);border-radius:10px;padding:9px 10px;font-size:0.84rem;font-weight:600;max-width:135px;">
+        ${waitersList
+          .map((w) => `<option value="${w}" ${w === currentWaiter ? 'selected' : ''}>🧑‍🍳 ${w}</option>`)
+          .join('')}
+      </select>
+    `
+      : '';
 
   return `
     <article class="ticket">
@@ -67,7 +87,8 @@ function renderTicket(order, actionLabel, actionClass, nextStatus) {
 
       ${order.notes ? `<div class="ticket-notes">Note : ${order.notes}</div>` : ''}
 
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;align-items:center;">
+        ${waiterSelectHtml}
         <button class="ticket-btn ${actionClass}" data-order-id="${order.id}" data-next="${nextStatus}" type="button">
           ${actionLabel}
         </button>
@@ -85,9 +106,22 @@ function renderColumn(container, orders, actionLabel, actionClass, nextStatus) {
     .map((o) => renderTicket(o, actionLabel, actionClass, nextStatus))
     .join('');
 
+  container.querySelectorAll('[data-waiter-for]').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      selectedWaiters.set(sel.dataset.waiterFor, sel.value);
+    });
+  });
+
   container.querySelectorAll('[data-order-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      updateStatus(btn.dataset.orderId, btn.dataset.next);
+      const id = btn.dataset.orderId;
+      const next = btn.dataset.next;
+      if (next === 'servie') {
+        const waiter = selectedWaiters.get(id) || waitersList[0] || 'Serveur';
+        updateStatus(id, next, { servedBy: waiter, servedAt: Date.now() });
+      } else {
+        updateStatus(id, next);
+      }
     });
   });
 }
