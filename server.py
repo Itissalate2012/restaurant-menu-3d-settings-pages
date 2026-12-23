@@ -148,10 +148,16 @@ class RestaurantHandler(SimpleHTTPRequestHandler):
             with LOCK:
                 orders = load_orders()
                 count = 0
+                now_ms = int(time.time() * 1000)
                 for order in orders:
                     if str(order.get("table", "")).strip().lower() == table_name and order.get("status") != "payee":
                         order["status"] = "payee"
-                        order["updatedAt"] = int(time.time() * 1000)
+                        order["updatedAt"] = now_ms
+                        order["paidAt"] = now_ms
+                        if data.get("paidBy"):
+                            order["paidBy"] = str(data.get("paidBy")).strip()
+                        if data.get("paymentMethod"):
+                            order["paymentMethod"] = str(data.get("paymentMethod")).strip()
                         count += 1
                 save_orders(orders)
 
@@ -183,6 +189,9 @@ class RestaurantHandler(SimpleHTTPRequestHandler):
                     if order["id"] == order_id:
                         order["status"] = new_status
                         order["updatedAt"] = int(time.time() * 1000)
+                        for field in ("servedBy", "servedAt", "paidBy", "paidAt", "paymentMethod"):
+                            if data.get(field) is not None:
+                                order[field] = data[field]
                         updated = order
                         break
                 if not updated:

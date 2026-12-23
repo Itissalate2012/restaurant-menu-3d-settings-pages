@@ -24,6 +24,7 @@
 
       <div class="admin-nav">
         <a href="./cuisine.html" class="nav-pill">🍳 Cuisine</a>
+        <a href="./serveur.html" class="nav-pill">🍽️ Serveur</a>
         <a href="./tables.html" class="nav-pill">🏷️ Tables</a>
         <button id="btn-logout" class="nav-pill danger-pill" type="button">Déconnexion</button>
       </div>
@@ -85,6 +86,20 @@
         </section>
       </div>
 
+      <div class="two-cols">
+        <!-- Récapitulatif par Serveur -->
+        <section class="panel">
+          <h2>Performance par Serveur</h2>
+          <div id="waiters-recap-list" class="top-list"></div>
+        </section>
+
+        <!-- Modes de Paiement -->
+        <section class="panel">
+          <h2>Encaissements par Mode de Paiement</h2>
+          <div id="payment-methods-list" class="top-list"></div>
+        </section>
+      </div>
+
       <!-- Journal des commandes -->
       <section class="panel">
         <h2>Journal des Commandes</h2>
@@ -96,6 +111,7 @@
                 <th>Ticket</th>
                 <th>Table / Client</th>
                 <th>Plats commandés</th>
+                <th>Circuit (Service & Paiement)</th>
                 <th>Total</th>
                 <th>Statut</th>
                 <th class="no-print">Action</th>

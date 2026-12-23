@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>L'Atelier 3D — Espace Serveur & Encaissement</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/serveur.css" />
+  </head>
+  <body>
+    <header class="srv-header">
+      <div class="srv-brand">
+        <span class="srv-badge">SRV</span>
+        <div>
+          <h1>Espace Serveur — Service & Encaissement</h1>
+          <p>Récupérez les plats prêts en cuisine, servez la table et encaissez l'addition</p>
+        </div>
+      </div>
+
+      <div class="srv-nav">
+        <a href="./cuisine.html" class="nav-pill">🍳 Cuisine</a>
+        <a href="./tables.html" class="nav-pill">🏷️ Tables</a>
+        <a href="./admin.html" class="nav-pill">📊 Gérant</a>
+      </div>
+    </header>
+
+    <section class="waiter-bar">
+      <div class="waiter-id">
+        <label for="waiter-name">Serveur actif :</label>
+        <input id="waiter-name" type="text" placeholder="Votre prénom (ex: Karim)" maxlength="30" />
+      </div>
+      <div class="quick-waiters">
+        <button class="chip-btn" data-waiter="Karim" type="button">Karim</button>
+        <button class="chip-btn" data-waiter="Sara" type="button">Sara</button>
+        <button class="chip-btn" data-waiter="Amine" type="button">Amine</button>
+        <button class="chip-btn" data-waiter="Salma" type="button">Salma</button>
+      </div>
+    </section>
+
+    <main class="srv-grid">
+      <!-- Colonne 1 : Plats prêts à servir -->
+      <section class="srv-col">
+        <div class="col-head ready">
+          <h2>🍽️ Prêtes en cuisine (À servir)</h2>
+          <span id="count-ready" class="col-count">0</span>
+        </div>
+        <div id="list-ready" class="cards-list"></div>
+      </section>
+
+      <!-- Colonne 2 : Tables servies & Encaissement -->
+      <section class="srv-col">
+        <div class="col-head pay">
+          <h2>💳 Tables servies & Encaissement</h2>
+          <span id="count-tables" class="col-count">0</span>
+        </div>
+        <div id="list-tables" class="cards-list"></div>
+      </section>
+    </main>
+
+    <script type="module" src="./src/serveur.js"></script>
+  </body>
+</html>

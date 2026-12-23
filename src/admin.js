@@ -27,6 +27,8 @@ const kpiTopDishEl = document.getElementById('kpi-top-dish');
 
 const topDishesListEl = document.getElementById('top-dishes-list');
 const tablesRecapListEl = document.getElementById('tables-recap-list');
+const waitersRecapListEl = document.getElementById('waiters-recap-list');
+const paymentMethodsListEl = document.getElementById('payment-methods-list');
 const ordersTbodyEl = document.getElementById('orders-tbody');
 
 const formChangePin = document.getElementById('form-change-pin');
@@ -89,9 +91,11 @@ function renderReport() {
   kpiPendingCountEl.textContent = `${pendingOrders.length} commande(s)`;
   kpiAvgTicketEl.textContent = `${avgTicket.toFixed(1)} DH`;
 
-  // Top dishes aggregation
+  // Top dishes, tables, waiters & payment methods aggregation
   const dishMap = new Map();
   const tableMap = new Map();
+  const waiterMap = new Map();
+  const payMap = new Map();
 
   for (const order of filteredOrders) {
     const t = String(order.table || 'Comptoir');
@@ -99,6 +103,24 @@ function renderReport() {
     prevT.count += 1;
     prevT.total += Number(order.total || 0);
     tableMap.set(t, prevT);
+
+    if (order.servedBy) {
+      const w = waiterMap.get(order.servedBy) || { served: 0, collected: 0 };
+      w.served += 1;
+      waiterMap.set(order.servedBy, w);
+    }
+    if (order.status === 'payee') {
+      const collector = order.paidBy || order.servedBy || 'Caisse';
+      const w = waiterMap.get(collector) || { served: 0, collected: 0 };
+      w.collected += Number(order.total || 0);
+      waiterMap.set(collector, w);
+
+      const pm = order.paymentMethod || 'Carte Bancaire';
+      const prevP = payMap.get(pm) || { count: 0, total: 0 };
+      prevP.count += 1;
+      prevP.total += Number(order.total || 0);
+      payMap.set(pm, prevP);
+    }
 
     for (const item of order.items || []) {
       const name = item.name || item.id;
@@ -154,9 +176,51 @@ function renderReport() {
           )
           .join('');
 
+  const waitersArr = Array.from(waiterMap.entries()).sort((a, b) => b[1].collected - a[1].collected);
+  const maxWaiter = waitersArr.length > 0 ? Math.max(...waitersArr.map((w) => w[1].collected), 1) : 1;
+  waitersRecapListEl.innerHTML =
+    waitersArr.length === 0
+      ? '<p class="empty-msg">Aucun service ou encaissement enregistré.</p>'
+      : waitersArr
+          .map(
+            ([name, stat]) => `
+          <div class="top-row">
+            <div class="top-row-head">
+              <strong>${name} (${stat.served} servie(s))</strong>
+              <span>${stat.collected} DH encaissés</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${Math.round((stat.collected / maxWaiter) * 100)}%"></div>
+            </div>
+          </div>
+        `
+          )
+          .join('');
+
+  const payArr = Array.from(payMap.entries()).sort((a, b) => b[1].total - a[1].total);
+  const maxPay = payArr.length > 0 ? payArr[0][1].total : 1;
+  paymentMethodsListEl.innerHTML =
+    payArr.length === 0
+      ? '<p class="empty-msg">Aucun encaissement enregistré.</p>'
+      : payArr
+          .map(
+            ([method, stat]) => `
+          <div class="top-row">
+            <div class="top-row-head">
+              <strong>${method} (${stat.count} cmd)</strong>
+              <span>${stat.total} DH</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${Math.round((stat.total / (maxPay || 1)) * 100)}%"></div>
+            </div>
+          </div>
+        `
+          )
+          .join('');
+
   ordersTbodyEl.innerHTML =
     filteredOrders.length === 0
-      ? '<tr><td colspan="7" class="empty-msg">Aucune commande trouvée.</td></tr>'
+      ? '<tr><td colspan="8" class="empty-msg">Aucune commande trouvée.</td></tr>'
       : filteredOrders
           .map((o) => {
             const timeStr = new Date(Number(o.createdAt || Date.now())).toLocaleTimeString('fr-FR', {
@@ -165,12 +229,19 @@ function renderReport() {
             });
             const itemsStr = (o.items || []).map((i) => `${i.qty}× ${i.name}`).join(', ');
             const who = o.customerName ? `Table ${o.table} (${o.customerName})` : `Table ${o.table}`;
+            const circuitParts = [];
+            if (o.servedBy) circuitParts.push(`Servi : ${o.servedBy}`);
+            if (o.status === 'payee') {
+              circuitParts.push(`Payé (${o.paymentMethod || 'CB'}${o.paidBy ? ` • ${o.paidBy}` : ''})`);
+            }
+            const circuitStr = circuitParts.length > 0 ? circuitParts.join(' → ') : 'En attente';
             return `
             <tr>
               <td>${timeStr}</td>
               <td><strong>${o.id}</strong></td>
               <td>${who}</td>
               <td>${itemsStr}</td>
+              <td style="font-size:0.78rem;color:#a99f91;">${circuitStr}</td>
               <td><strong>${o.total} DH</strong></td>
               <td><span class="status-badge st-${o.status}">${STATUS_LABELS[o.status] || o.status}</span></td>
               <td class="no-print"><button class="btn-secondary" data-receipt="${o.id}" type="button">🧾</button></td>
@@ -193,7 +264,7 @@ async function loadData() {
 }
 
 function exportCSV() {
-  const header = ['Date', 'Heure', 'Ticket', 'Table', 'Client', 'Articles', 'Total DH', 'Statut'];
+  const header = ['Date', 'Heure', 'Ticket', 'Table', 'Client', 'Articles', 'Serveur', 'Encaisse par', 'Mode paiement', 'Total DH', 'Statut'];
   const rows = filteredOrders.map((o) => {
     const d = new Date(Number(o.createdAt || Date.now()));
     const itemsStr = (o.items || []).map((i) => `${i.qty}x ${i.name}`).join(' | ');
@@ -204,6 +275,9 @@ function exportCSV() {
       o.table,
       o.customerName || '',
       itemsStr,
+      o.servedBy || '',
+      o.paidBy || '',
+      o.paymentMethod || '',
       o.total,
       STATUS_LABELS[o.status] || o.status
     ]

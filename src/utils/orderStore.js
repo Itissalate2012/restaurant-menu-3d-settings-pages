@@ -158,7 +158,12 @@ export async function fetchOrders({ table, sessionId, includePaid = false } = {}
       total: Number(r.total || 0),
       notes: r.notes || '',
       status: r.status || 'nouvelle',
-      createdAt: Number(r.created_at || Date.now())
+      createdAt: Number(r.created_at || Date.now()),
+      servedBy: r.served_by || '',
+      servedAt: r.served_at ? Number(r.served_at) : null,
+      paidBy: r.paid_by || '',
+      paidAt: r.paid_at ? Number(r.paid_at) : null,
+      paymentMethod: r.payment_method || ''
     }));
   } else if (isFirebaseEnabled()) {
     const res = await fetch(`${firestoreBaseUrl()}?pageSize=200&key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`);
@@ -190,13 +195,27 @@ export async function fetchOrders({ table, sessionId, includePaid = false } = {}
   return orders;
 }
 
-export async function updateOrderStatus(orderId, status) {
+export async function updateOrderStatus(orderId, status, extra = {}) {
   if (isSupabaseEnabled()) {
-    await fetch(`${supabaseOrdersUrl()}?id=eq.${encodeURIComponent(orderId)}`, {
+    const body = { status };
+    if (extra.servedBy !== undefined) body.served_by = extra.servedBy;
+    if (extra.servedAt !== undefined) body.served_at = extra.servedAt;
+    if (extra.paidBy !== undefined) body.paid_by = extra.paidBy;
+    if (extra.paidAt !== undefined) body.paid_at = extra.paidAt;
+    if (extra.paymentMethod !== undefined) body.payment_method = extra.paymentMethod;
+
+    const res = await fetch(`${supabaseOrdersUrl()}?id=eq.${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
       headers: supabaseHeaders(),
-      body: JSON.stringify({ status })
+      body: JSON.stringify(body)
     });
+    if (!res.ok && Object.keys(body).length > 1) {
+      await fetch(`${supabaseOrdersUrl()}?id=eq.${encodeURIComponent(orderId)}`, {
+        method: 'PATCH',
+        headers: supabaseHeaders(),
+        body: JSON.stringify({ status })
+      });
+    }
     return;
   }
 
@@ -214,30 +233,42 @@ export async function updateOrderStatus(orderId, status) {
     await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ status, ...extra })
     });
     return;
   }
 
   const all = loadLocalOrders();
   const target = all.find((o) => o.id === orderId);
-  if (target) target.status = status;
+  if (target) {
+    target.status = status;
+    Object.assign(target, extra);
+  }
   saveLocalOrders(all);
 }
 
-export async function settleTable(tableName) {
+export async function settleTable(tableName, { paidBy = '', paymentMethod = 'Carte Bancaire' } = {}) {
+  const paidAt = Date.now();
   if (isSupabaseEnabled()) {
-    await fetch(`${supabaseOrdersUrl()}?table_num=eq.${encodeURIComponent(tableName)}&status=neq.payee`, {
+    const body = { status: 'payee', paid_by: paidBy, paid_at: paidAt, payment_method: paymentMethod };
+    const res = await fetch(`${supabaseOrdersUrl()}?table_num=eq.${encodeURIComponent(tableName)}&status=neq.payee`, {
       method: 'PATCH',
       headers: supabaseHeaders(),
-      body: JSON.stringify({ status: 'payee' })
+      body: JSON.stringify(body)
     });
+    if (!res.ok) {
+      await fetch(`${supabaseOrdersUrl()}?table_num=eq.${encodeURIComponent(tableName)}&status=neq.payee`, {
+        method: 'PATCH',
+        headers: supabaseHeaders(),
+        body: JSON.stringify({ status: 'payee' })
+      });
+    }
     return;
   }
 
   if (isFirebaseEnabled()) {
     const orders = await fetchOrders({ table: tableName });
-    await Promise.all(orders.map((o) => updateOrderStatus(o.id, 'payee')));
+    await Promise.all(orders.map((o) => updateOrderStatus(o.id, 'payee', { paidBy, paidAt, paymentMethod })));
     return;
   }
 
@@ -245,15 +276,18 @@ export async function settleTable(tableName) {
     await fetch('/api/tables/settle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ table: tableName })
+      body: JSON.stringify({ table: tableName, paidBy, paymentMethod })
     });
     return;
   }
 
   const all = loadLocalOrders();
   for (const o of all) {
-    if (String(o.table || '').toLowerCase() === String(tableName).trim().toLowerCase()) {
+    if (String(o.table || '').toLowerCase() === String(tableName).trim().toLowerCase() && o.status !== 'payee') {
       o.status = 'payee';
+      o.paidBy = paidBy;
+      o.paidAt = paidAt;
+      o.paymentMethod = paymentMethod;
     }
   }
   saveLocalOrders(all);
