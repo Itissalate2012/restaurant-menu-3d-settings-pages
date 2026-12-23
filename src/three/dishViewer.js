@@ -100,7 +100,11 @@ export class Dish3DViewer {
     this.exploded = false;
     this.explodeProgress = 0;
 
-    this.currentModel = createDishModel(dish.modelId || dish.id);
+    if (dish.photoUrl) {
+      this.currentModel = this.createCustomPhotoShowcase(dish.photoUrl);
+    } else {
+      this.currentModel = createDishModel(dish.modelId || dish.id);
+    }
     this.currentModel.scale.set(0.01, 0.01, 0.01);
     this.appearScale = 0.01;
     this.scene.add(this.currentModel);
@@ -110,6 +114,91 @@ export class Dish3DViewer {
     }
 
     this.resetCamera();
+  }
+
+  createCustomPhotoShowcase(photoUrl) {
+    const group = new THREE.Group();
+
+    // Base pedestal plate
+    const basePlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.25, 0.08, 48),
+      new THREE.MeshStandardMaterial({ color: 0x26211c, roughness: 0.4, metalness: 0.25 })
+    );
+    basePlate.position.y = 0.04;
+    basePlate.receiveShadow = true;
+    basePlate.castShadow = true;
+    basePlate.userData.basePos = basePlate.position.clone();
+    basePlate.userData.explodeOffset = new THREE.Vector3(0, -0.15, 0);
+    group.add(basePlate);
+
+    // Gold base ring
+    const baseRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.02, 12, 64),
+      new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.8 })
+    );
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.y = 0.08;
+    group.add(baseRing);
+
+    // 3D Photo frame group
+    const frameGroup = new THREE.Group();
+    const frameW = 2.0;
+    const frameH = 1.5;
+    const frameD = 0.08;
+
+    const frameMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(frameW + 0.14, frameH + 0.14, frameD),
+      new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.72 })
+    );
+    frameMesh.castShadow = true;
+    frameGroup.add(frameMesh);
+
+    const backingMat = new THREE.MeshStandardMaterial({ color: 0x181512, roughness: 0.5 });
+    const photoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.02 });
+
+    const frontPlane = new THREE.Mesh(new THREE.PlaneGeometry(frameW, frameH), photoMat);
+    frontPlane.position.z = frameD / 2 + 0.004;
+    frameGroup.add(frontPlane);
+
+    const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(frameW, frameH), photoMat);
+    backPlane.rotation.y = Math.PI;
+    backPlane.position.z = -(frameD / 2 + 0.004);
+    frameGroup.add(backPlane);
+
+    const loader = new THREE.TextureLoader();
+    loader.load(photoUrl, (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const img = texture.image;
+      if (img && img.width && img.height) {
+        const aspect = img.width / img.height;
+        let w = frameW;
+        let h = w / aspect;
+        if (h > 1.65) {
+          h = 1.65;
+          w = h * aspect;
+        }
+        frontPlane.scale.set(w / frameW, h / frameH, 1);
+        backPlane.scale.set(w / frameW, h / frameH, 1);
+        frameMesh.scale.set((w + 0.14) / (frameW + 0.14), (h + 0.14) / (frameH + 0.14), 1);
+      }
+      photoMat.map = texture;
+      photoMat.needsUpdate = true;
+    });
+
+    frameGroup.position.set(0, 1.02, 0);
+    frameGroup.userData.basePos = frameGroup.position.clone();
+    frameGroup.userData.explodeOffset = new THREE.Vector3(0, 0.45, 0);
+    group.add(frameGroup);
+
+    // Subtle stand pillar
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.14, 0.22, 24),
+      backingMat
+    );
+    pillar.position.y = 0.18;
+    group.add(pillar);
+
+    return group;
   }
 
   createSteam() {
