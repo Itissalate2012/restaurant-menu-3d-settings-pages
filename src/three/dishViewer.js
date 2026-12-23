@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createDishModel } from './dishBuilder.js';
 
 export class Dish3DViewer {
@@ -100,7 +101,9 @@ export class Dish3DViewer {
     this.exploded = false;
     this.explodeProgress = 0;
 
-    if (dish.photoUrl) {
+    if (dish.modelUrl) {
+      this.currentModel = this.createGLTFShowcase(dish.modelUrl);
+    } else if (dish.photoUrl) {
       this.currentModel = this.createCustomPhotoShowcase(dish.photoUrl);
     } else {
       this.currentModel = createDishModel(dish.modelId || dish.id);
@@ -114,6 +117,56 @@ export class Dish3DViewer {
     }
 
     this.resetCamera();
+  }
+
+  createGLTFShowcase(modelUrl) {
+    const group = new THREE.Group();
+    const loader = new GLTFLoader();
+
+    // Temporary subtle loading ring while .glb downloads
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.45, 0.03, 12, 48),
+      new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.8 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.35;
+    group.add(ring);
+
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        group.remove(ring);
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.0 / maxDim;
+
+        model.scale.setScalar(scale);
+        model.position.x = -center.x * scale;
+        model.position.z = -center.z * scale;
+        model.position.y = -box.min.y * scale + 0.02;
+
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+
+        model.userData.basePos = model.position.clone();
+        model.userData.explodeOffset = new THREE.Vector3(0, 0.35, 0);
+        group.add(model);
+      },
+      undefined,
+      () => {
+        group.remove(ring);
+        group.add(createDishModel('burger-wagyu'));
+      }
+    );
+
+    return group;
   }
 
   createCustomPhotoShowcase(photoUrl) {

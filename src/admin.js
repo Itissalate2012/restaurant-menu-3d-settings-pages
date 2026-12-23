@@ -52,6 +52,7 @@ const dishCategoryEl = document.getElementById('dish-category');
 const dishPriceEl = document.getElementById('dish-price');
 const dishModelEl = document.getElementById('dish-model');
 const dishDescEl = document.getElementById('dish-desc');
+const dishModelUrlEl = document.getElementById('dish-model-url');
 const dishPhotoFileEl = document.getElementById('dish-photo-file');
 const menuFeedbackEl = document.getElementById('menu-feedback');
 const adminMenuTbodyEl = document.getElementById('admin-menu-tbody');
@@ -515,6 +516,7 @@ formAddDish.addEventListener('submit', async (e) => {
   const price = Number(dishPriceEl.value);
   const modelId = dishModelEl.value;
   const description = dishDescEl.value.trim();
+  const modelUrl = (dishModelUrlEl?.value || '').trim();
   if (!name || !price) return;
 
   const id = name
@@ -525,6 +527,7 @@ formAddDish.addEventListener('submit', async (e) => {
   adminMenu.unshift({
     id,
     modelId,
+    modelUrl: modelUrl || undefined,
     category,
     name,
     price,
