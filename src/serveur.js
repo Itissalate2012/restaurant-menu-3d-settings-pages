@@ -11,6 +11,7 @@ const listReadyEl = document.getElementById('list-ready');
 const listTablesEl = document.getElementById('list-tables');
 const countReadyEl = document.getElementById('count-ready');
 const countTablesEl = document.getElementById('count-tables');
+const selectedPayMethods = new Map();
 
 const WAITER_KEY = 'atelier3d_waiter_name';
 waiterInput.value = localStorage.getItem(WAITER_KEY) || DEFAULT_WAITERS[0];
@@ -129,9 +130,9 @@ async function refresh() {
             </div>
             <div class="pay-controls">
               <select class="pay-select" data-pay-method="${tableName}" aria-label="Mode de paiement">
-                <option value="Carte Bancaire">💳 Carte Bancaire</option>
-                <option value="Espèces">💵 Espèces</option>
-                <option value="Apple Pay">📱 Apple Pay</option>
+                <option value="Carte Bancaire" ${(selectedPayMethods.get(tableName) || 'Carte Bancaire') === 'Carte Bancaire' ? 'selected' : ''}>💳 Carte Bancaire</option>
+                <option value="Espèces" ${selectedPayMethods.get(tableName) === 'Espèces' ? 'selected' : ''}>💵 Espèces</option>
+                <option value="Apple Pay" ${selectedPayMethods.get(tableName) === 'Apple Pay' ? 'selected' : ''}>📱 Apple Pay</option>
               </select>
               <button class="btn-receipt" data-table-receipt="${tableName}" type="button">🧾 Addition</button>
               <button class="btn-settle" data-table-settle="${tableName}" type="button">✓ Encaisser</button>
@@ -140,6 +141,12 @@ async function refresh() {
         `;
       })
       .join('');
+
+    listTablesEl.querySelectorAll('[data-pay-method]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        selectedPayMethods.set(sel.dataset.payMethod, sel.value);
+      });
+    });
 
     listTablesEl.querySelectorAll('[data-table-receipt]').forEach((btn) => {
       btn.addEventListener('click', () => {
