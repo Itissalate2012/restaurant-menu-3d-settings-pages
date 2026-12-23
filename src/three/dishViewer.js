@@ -100,7 +100,7 @@ export class Dish3DViewer {
     this.exploded = false;
     this.explodeProgress = 0;
 
-    this.currentModel = createDishModel(dish.id);
+    this.currentModel = createDishModel(dish.modelId || dish.id);
     this.currentModel.scale.set(0.01, 0.01, 0.01);
     this.appearScale = 0.01;
     this.scene.add(this.currentModel);

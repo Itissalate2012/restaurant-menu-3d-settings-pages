@@ -6,6 +6,13 @@ import {
   setCustomStaffPin,
   setCustomAdminPassword
 } from './utils/staffAuth.js';
+import {
+  loadMenuItems,
+  saveMenuItems,
+  loadWaiters,
+  saveWaiters,
+  MODEL_OPTIONS
+} from './utils/catalogStore.js';
 
 const filterDateEl = document.getElementById('filter-date');
 const btnToday = document.getElementById('btn-today');
@@ -38,6 +45,22 @@ const pinFeedback = document.getElementById('pin-feedback');
 const formChangePass = document.getElementById('form-change-pass');
 const newPassInput = document.getElementById('new-pass-input');
 const passFeedback = document.getElementById('pass-feedback');
+
+const formAddDish = document.getElementById('form-add-dish');
+const dishNameEl = document.getElementById('dish-name');
+const dishCategoryEl = document.getElementById('dish-category');
+const dishPriceEl = document.getElementById('dish-price');
+const dishModelEl = document.getElementById('dish-model');
+const dishDescEl = document.getElementById('dish-desc');
+const menuFeedbackEl = document.getElementById('menu-feedback');
+const adminMenuTbodyEl = document.getElementById('admin-menu-tbody');
+
+const formAddWaiter = document.getElementById('form-add-waiter');
+const newWaiterInput = document.getElementById('new-waiter-input');
+const adminWaitersListEl = document.getElementById('admin-waiters-list');
+
+let adminMenu = [];
+let adminWaiters = [];
 
 const STATUS_LABELS = {
   nouvelle: 'Nouvelle',
@@ -263,6 +286,159 @@ async function loadData() {
   renderReport();
 }
 
+function renderAdminCatalog() {
+  dishModelEl.innerHTML = MODEL_OPTIONS.map((m) => `<option value="${m.id}">${m.label}</option>`).join('');
+
+  adminMenuTbodyEl.innerHTML = adminMenu
+    .map(
+      (dish, idx) => `
+      <tr>
+        <td><input class="inline-input" data-edit-name="${idx}" value="${dish.name.replace(/"/g, '&quot;')}" /></td>
+        <td>
+          <select class="inline-input" data-edit-cat="${idx}">
+            <option value="entrees" ${dish.category === 'entrees' ? 'selected' : ''}>Entrées</option>
+            <option value="plats" ${dish.category === 'plats' ? 'selected' : ''}>Plats</option>
+            <option value="desserts" ${dish.category === 'desserts' ? 'selected' : ''}>Desserts</option>
+            <option value="boissons" ${dish.category === 'boissons' ? 'selected' : ''}>Boissons</option>
+          </select>
+        </td>
+        <td>
+          <select class="inline-input" data-edit-model="${idx}">
+            ${MODEL_OPTIONS.map(
+              (m) =>
+                `<option value="${m.id}" ${(dish.modelId || dish.id) === m.id ? 'selected' : ''}>${m.label}</option>`
+            ).join('')}
+          </select>
+        </td>
+        <td><input class="inline-input price-input" type="number" min="1" data-edit-price="${idx}" value="${dish.price}" /></td>
+        <td>
+          <button class="btn-secondary" data-toggle-avail="${idx}" type="button">
+            ${dish.available === false ? 'Masqué' : 'Visible'}
+          </button>
+        </td>
+        <td style="display:flex;gap:6px;">
+          <button class="btn-primary" data-save-dish="${idx}" type="button">✓</button>
+          <button class="btn-secondary danger-pill" data-del-dish="${idx}" type="button">🗑</button>
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+
+  adminMenuTbodyEl.querySelectorAll('[data-toggle-avail]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.toggleAvail);
+      adminMenu[idx].available = adminMenu[idx].available === false;
+      await saveMenuItems(adminMenu);
+      renderAdminCatalog();
+      menuFeedbackEl.textContent = 'Visibilité mise à jour.';
+    });
+  });
+
+  adminMenuTbodyEl.querySelectorAll('[data-save-dish]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.saveDish);
+      const nameVal = adminMenuTbodyEl.querySelector(`[data-edit-name="${idx}"]`).value.trim();
+      const catVal = adminMenuTbodyEl.querySelector(`[data-edit-cat="${idx}"]`).value;
+      const modelVal = adminMenuTbodyEl.querySelector(`[data-edit-model="${idx}"]`).value;
+      const priceVal = Number(adminMenuTbodyEl.querySelector(`[data-edit-price="${idx}"]`).value);
+      if (!nameVal || !priceVal) return;
+      adminMenu[idx].name = nameVal;
+      adminMenu[idx].category = catVal;
+      adminMenu[idx].modelId = modelVal;
+      adminMenu[idx].price = priceVal;
+      await saveMenuItems(adminMenu);
+      menuFeedbackEl.textContent = `Plat "${nameVal}" mis à jour (${priceVal} DH).`;
+    });
+  });
+
+  adminMenuTbodyEl.querySelectorAll('[data-del-dish]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.delDish);
+      const removed = adminMenu.splice(idx, 1);
+      await saveMenuItems(adminMenu);
+      renderAdminCatalog();
+      menuFeedbackEl.textContent = `Plat "${removed[0]?.name}" supprimé.`;
+    });
+  });
+}
+
+function renderAdminWaiters() {
+  adminWaitersListEl.innerHTML = adminWaiters
+    .map(
+      (w, idx) => `
+      <span class="waiter-pill">
+        <span>${w}</span>
+        <button class="waiter-del" data-del-waiter="${idx}" type="button" title="Supprimer">✕</button>
+      </span>
+    `
+    )
+    .join('');
+
+  adminWaitersListEl.querySelectorAll('[data-del-waiter]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.delWaiter);
+      adminWaiters.splice(idx, 1);
+      await saveWaiters(adminWaiters);
+      renderAdminWaiters();
+    });
+  });
+}
+
+async function loadCatalog() {
+  adminMenu = await loadMenuItems();
+  adminWaiters = await loadWaiters();
+  renderAdminCatalog();
+  renderAdminWaiters();
+}
+
+formAddDish.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = dishNameEl.value.trim();
+  const category = dishCategoryEl.value;
+  const price = Number(dishPriceEl.value);
+  const modelId = dishModelEl.value;
+  const description = dishDescEl.value.trim();
+  if (!name || !price) return;
+
+  const id = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-3);
+
+  adminMenu.unshift({
+    id,
+    modelId,
+    category,
+    name,
+    price,
+    prepTime: '15 min',
+    calories: '—',
+    tags: ['Chef'],
+    isHot: category === 'plats',
+    available: true,
+    description,
+    ingredients: [{ name, detail: description }]
+  });
+
+  await saveMenuItems(adminMenu);
+  formAddDish.reset();
+  renderAdminCatalog();
+  menuFeedbackEl.textContent = `Plat "${name}" (${price} DH) ajouté au menu !`;
+});
+
+formAddWaiter.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = newWaiterInput.value.trim();
+  if (!name) return;
+  if (!adminWaiters.includes(name)) {
+    adminWaiters.push(name);
+    await saveWaiters(adminWaiters);
+  }
+  newWaiterInput.value = '';
+  renderAdminWaiters();
+});
+
 function exportCSV() {
   const header = ['Date', 'Heure', 'Ticket', 'Table', 'Client', 'Articles', 'Serveur', 'Encaisse par', 'Mode paiement', 'Total DH', 'Statut'];
   const rows = filteredOrders.map((o) => {
@@ -329,5 +505,6 @@ formChangePass.addEventListener('submit', async (e) => {
 
 requireAdminAuth(() => {
   loadData();
+  loadCatalog();
   setInterval(loadData, 10000);
 });

@@ -122,6 +122,50 @@
         </div>
       </section>
 
+      <!-- Gestion Menu, Prix & Serveurs -->
+      <section class="panel no-print">
+        <h2>🍽️ Gestion du Menu & Prix</h2>
+        <form id="form-add-dish" class="dish-form">
+          <input id="dish-name" type="text" placeholder="Nom du plat (ex: Tajine Poulet)" required />
+          <select id="dish-category" required>
+            <option value="entrees">Entrées</option>
+            <option value="plats" selected>Plats Principaux</option>
+            <option value="desserts">Desserts</option>
+            <option value="boissons">Boissons</option>
+          </select>
+          <input id="dish-price" type="number" min="1" step="1" placeholder="Prix (DH)" required />
+          <select id="dish-model" required></select>
+          <input id="dish-desc" type="text" placeholder="Description courte..." required />
+          <button class="btn-primary" type="submit">+ Ajouter au menu</button>
+        </form>
+        <p id="menu-feedback" class="sec-feedback"></p>
+
+        <div class="table-wrap" style="margin-top:12px;">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Plat</th>
+                <th>Catégorie</th>
+                <th>Modèle 3D</th>
+                <th>Prix (DH)</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-menu-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel no-print">
+        <h2>🧑‍🍳 Gestion des Serveurs</h2>
+        <form id="form-add-waiter" class="sec-row" style="max-width:420px;margin-bottom:12px;">
+          <input id="new-waiter-input" type="text" placeholder="Prénom du serveur (ex: Yassine)" maxlength="30" required />
+          <button class="btn-primary" type="submit">+ Ajouter</button>
+        </form>
+        <div id="admin-waiters-list" class="waiters-chips"></div>
+      </section>
+
       <!-- Sécurité -->
       <section class="panel no-print">
         <h2>Sécurité & Accès</h2>

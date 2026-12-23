@@ -10,7 +10,23 @@ from urllib.parse import parse_qs, urlparse
 PORT = int(os.environ.get("PORT", 8081))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ORDERS_FILE = os.path.join(BASE_DIR, "orders.json")
+CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
 LOCK = threading.Lock()
+
+
+def load_config():
+    if not os.path.exists(CONFIG_FILE):
+        return {"menu": None, "waiters": None}
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {"menu": None, "waiters": None}
+
+
+def save_config(cfg):
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
 
 
 def get_lan_ip():
@@ -75,6 +91,12 @@ class RestaurantHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"lanIp": get_lan_ip(), "port": PORT})
             return
 
+        if parsed.path == "/api/config":
+            with LOCK:
+                cfg = load_config()
+            self.send_json(200, cfg)
+            return
+
         if parsed.path == "/api/orders":
             qs = parse_qs(parsed.query)
             session_id = qs.get("sessionId", [None])[0]
@@ -131,6 +153,22 @@ class RestaurantHandler(SimpleHTTPRequestHandler):
                 save_orders(orders)
 
             self.send_json(201, {"order": order})
+            return
+
+        if parsed.path == "/api/config":
+            try:
+                data = self.read_json_body()
+            except Exception:
+                self.send_json(400, {"error": "JSON invalide"})
+                return
+            with LOCK:
+                cfg = load_config()
+                if "menu" in data:
+                    cfg["menu"] = data["menu"]
+                if "waiters" in data:
+                    cfg["waiters"] = data["waiters"]
+                save_config(cfg)
+            self.send_json(200, cfg)
             return
 
         if parsed.path == "/api/tables/settle":

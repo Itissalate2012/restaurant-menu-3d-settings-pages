@@ -1,24 +1,40 @@
 import { fetchOrders, updateOrderStatus, settleTable } from './utils/orderStore.js';
 import { openReceiptModal, buildConsolidatedTableOrder } from './utils/receipt.js';
 import { requireStaffAuth } from './utils/staffAuth.js';
+import { loadWaiters, DEFAULT_WAITERS } from './utils/catalogStore.js';
 
 requireStaffAuth();
 
 const waiterInput = document.getElementById('waiter-name');
-const chipBtns = document.querySelectorAll('.chip-btn');
+const quickWaitersEl = document.querySelector('.quick-waiters');
 const listReadyEl = document.getElementById('list-ready');
 const listTablesEl = document.getElementById('list-tables');
 const countReadyEl = document.getElementById('count-ready');
 const countTablesEl = document.getElementById('count-tables');
 
 const WAITER_KEY = 'atelier3d_waiter_name';
-waiterInput.value = localStorage.getItem(WAITER_KEY) || 'Karim';
+waiterInput.value = localStorage.getItem(WAITER_KEY) || DEFAULT_WAITERS[0];
 
 function syncWaiterChips() {
   const current = waiterInput.value.trim().toLowerCase();
-  chipBtns.forEach((btn) => {
+  quickWaitersEl.querySelectorAll('.chip-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.waiter.toLowerCase() === current);
   });
+}
+
+function renderWaiterChips(waiters) {
+  quickWaitersEl.innerHTML = waiters
+    .map((w) => `<button class="chip-btn" data-waiter="${w}" type="button">${w}</button>`)
+    .join('');
+
+  quickWaitersEl.querySelectorAll('.chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      waiterInput.value = btn.dataset.waiter;
+      localStorage.setItem(WAITER_KEY, btn.dataset.waiter);
+      syncWaiterChips();
+    });
+  });
+  syncWaiterChips();
 }
 
 waiterInput.addEventListener('input', () => {
@@ -26,15 +42,13 @@ waiterInput.addEventListener('input', () => {
   syncWaiterChips();
 });
 
-chipBtns.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    waiterInput.value = btn.dataset.waiter;
-    localStorage.setItem(WAITER_KEY, btn.dataset.waiter);
-    syncWaiterChips();
-  });
+renderWaiterChips(DEFAULT_WAITERS);
+loadWaiters().then((waiters) => {
+  if (waiters && waiters.length > 0) {
+    if (!localStorage.getItem(WAITER_KEY)) waiterInput.value = waiters[0];
+    renderWaiterChips(waiters);
+  }
 });
-
-syncWaiterChips();
 
 function getActiveWaiter() {
   return waiterInput.value.trim() || 'Serveur';

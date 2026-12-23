@@ -3,14 +3,16 @@ import { renderDishThumbnails } from './three/thumbnailRenderer.js';
 import { Dish3DViewer } from './three/dishViewer.js';
 import { openReceiptModal, buildConsolidatedTableOrder } from './utils/receipt.js';
 import { createOrder, fetchOrders } from './utils/orderStore.js';
+import { loadMenuItems } from './utils/catalogStore.js';
 
 let activeCategory = 'all';
 let currentDish = null;
 let viewer = null;
 const cart = new Map();
 
-// Generate crisp 3D-rendered dish photos for every item
-const thumbnails = renderDishThumbnails(MENU_ITEMS);
+let menuItems = [...MENU_ITEMS];
+// Generate crisp 3D-rendered dish photos for initial items
+let thumbnails = renderDishThumbnails(menuItems);
 
 const categoryTabsEl = document.getElementById('category-tabs');
 const menuGridEl = document.getElementById('menu-grid');
@@ -120,10 +122,11 @@ function renderCategories() {
 }
 
 function renderMenu() {
+  const visibleItems = menuItems.filter((item) => item.available !== false);
   const items =
     activeCategory === 'all'
-      ? MENU_ITEMS
-      : MENU_ITEMS.filter((item) => item.category === activeCategory);
+      ? visibleItems
+      : visibleItems.filter((item) => item.category === activeCategory);
 
   menuGridEl.innerHTML = items
     .map(
@@ -175,7 +178,7 @@ function renderMenu() {
 }
 
 function open3DModal(dishId) {
-  const dish = MENU_ITEMS.find((item) => item.id === dishId);
+  const dish = menuItems.find((item) => item.id === dishId);
   if (!dish) return;
   currentDish = dish;
 
@@ -220,7 +223,7 @@ function close3DModal() {
 }
 
 function addToCart(dishId) {
-  const dish = MENU_ITEMS.find((item) => item.id === dishId);
+  const dish = menuItems.find((item) => item.id === dishId);
   if (!dish) return;
   const existing = cart.get(dishId);
   if (existing) {
@@ -431,3 +434,11 @@ renderMenu();
 renderCart();
 refreshMyOrders();
 setInterval(refreshMyOrders, 3000);
+
+loadMenuItems().then((loaded) => {
+  if (loaded && loaded.length > 0) {
+    menuItems = loaded;
+    thumbnails = renderDishThumbnails(menuItems);
+    renderMenu();
+  }
+});

@@ -45,7 +45,7 @@ export function renderDishThumbnails(dishes) {
   const thumbnails = {};
 
   for (const dish of dishes) {
-    const model = createDishModel(dish.id);
+    const model = createDishModel(dish.modelId || dish.id);
     scene.add(model);
     renderer.render(scene, camera);
     thumbnails[dish.id] = renderer.domElement.toDataURL('image/png');
