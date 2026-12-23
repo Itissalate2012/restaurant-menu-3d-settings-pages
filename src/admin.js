@@ -125,10 +125,26 @@ function renderReport() {
 
   for (const order of filteredOrders) {
     const t = String(order.table || 'Comptoir');
-    const prevT = tableMap.get(t) || { count: 0, total: 0 };
+    // Group each table sitting separately: open orders stay together, each settled sitting (paidAt) is its own record
+    const passageKey =
+      order.status === 'payee'
+        ? `${t}__PAID__${order.paidAt || order.id}`
+        : `${t}__OPEN`;
+    const prevT = tableMap.get(passageKey) || {
+      table: t,
+      isOpen: order.status !== 'payee',
+      count: 0,
+      total: 0,
+      ts: Number(order.paidAt || order.createdAt || Date.now()),
+      paymentMethod: order.paymentMethod || '',
+      paidBy: order.paidBy || ''
+    };
     prevT.count += 1;
     prevT.total += Number(order.total || 0);
-    tableMap.set(t, prevT);
+    if (Number(order.createdAt || 0) < prevT.ts && prevT.isOpen) {
+      prevT.ts = Number(order.createdAt);
+    }
+    tableMap.set(passageKey, prevT);
 
     if (order.servedBy) {
       const w = waiterMap.get(order.servedBy) || { served: 0, collected: 0 };
@@ -181,25 +197,41 @@ function renderReport() {
           )
           .join('');
 
-  const tablesArr = Array.from(tableMap.entries()).sort((a, b) => b[1].total - a[1].total);
-  const maxTableTotal = tablesArr.length > 0 ? tablesArr[0][1].total : 1;
+  // Sort chronologically per table to assign passage numbers (#1, #2, ...)
+  const passageCounter = new Map();
+  const tablesChrono = Array.from(tableMap.values()).sort((a, b) => a.ts - b.ts);
+  for (const p of tablesChrono) {
+    const num = (passageCounter.get(p.table) || 0) + 1;
+    passageCounter.set(p.table, num);
+    p.passageNum = num;
+  }
+
+  const tablesArr = tablesChrono.reverse(); // most recent first
+  const maxTableTotal = tablesArr.length > 0 ? Math.max(...tablesArr.map((p) => p.total), 1) : 1;
   tablesRecapListEl.innerHTML =
     tablesArr.length === 0
       ? '<p class="empty-msg">Aucune table active sur cette période.</p>'
       : tablesArr
-          .map(
-            ([t, stat]) => `
+          .map((stat) => {
+            const timeStr = new Date(stat.ts).toLocaleTimeString('fr-FR', {
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+            const statusLabel = stat.isOpen
+              ? 'En cours'
+              : `Payé${stat.paymentMethod ? ` • ${stat.paymentMethod}` : ''}`;
+            return `
           <div class="top-row">
             <div class="top-row-head">
-              <strong>Table ${t} (${stat.count} cmd)</strong>
+              <strong>Table ${stat.table} • Passage #${stat.passageNum} <span style="font-weight:400;color:#a99f91;font-size:0.78rem;">(${timeStr} • ${stat.count} cmd • ${statusLabel})</span></strong>
               <span>${stat.total} DH</span>
             </div>
             <div class="bar-track">
               <div class="bar-fill" style="width:${Math.round((stat.total / (maxTableTotal || 1)) * 100)}%"></div>
             </div>
           </div>
-        `
-          )
+        `;
+          })
           .join('');
 
   const waitersArr = Array.from(waiterMap.entries()).sort((a, b) => b[1].collected - a[1].collected);
