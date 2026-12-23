@@ -136,6 +136,10 @@
           <input id="dish-price" type="number" min="1" step="1" placeholder="Prix (DH)" required />
           <select id="dish-model" required></select>
           <input id="dish-desc" type="text" placeholder="Description courte..." required />
+          <label class="btn-secondary photo-upload-btn" title="Ajouter une photo (optionnel)">
+            📷 Photo
+            <input id="dish-photo-file" type="file" accept="image/*" hidden />
+          </label>
           <button class="btn-primary" type="submit">+ Ajouter au menu</button>
         </form>
         <p id="menu-feedback" class="sec-feedback"></p>
@@ -144,6 +148,7 @@
           <table class="orders-table">
             <thead>
               <tr>
+                <th>Photo</th>
                 <th>Plat</th>
                 <th>Catégorie</th>
                 <th>Modèle 3D</th>

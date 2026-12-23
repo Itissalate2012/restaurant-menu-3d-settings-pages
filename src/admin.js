@@ -52,8 +52,11 @@ const dishCategoryEl = document.getElementById('dish-category');
 const dishPriceEl = document.getElementById('dish-price');
 const dishModelEl = document.getElementById('dish-model');
 const dishDescEl = document.getElementById('dish-desc');
+const dishPhotoFileEl = document.getElementById('dish-photo-file');
 const menuFeedbackEl = document.getElementById('menu-feedback');
 const adminMenuTbodyEl = document.getElementById('admin-menu-tbody');
+
+let pendingNewDishPhoto = '';
 
 const formAddWaiter = document.getElementById('form-add-waiter');
 const newWaiterInput = document.getElementById('new-waiter-input');
@@ -286,6 +289,35 @@ async function loadData() {
   renderReport();
 }
 
+function compressImageFile(file, maxWidth = 520) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+dishPhotoFileEl.addEventListener('change', async () => {
+  const file = dishPhotoFileEl.files?.[0];
+  if (!file) return;
+  pendingNewDishPhoto = await compressImageFile(file);
+  menuFeedbackEl.textContent = `Photo prête (${file.name}). Cliquez sur "+ Ajouter au menu".`;
+});
+
 function renderAdminCatalog() {
   dishModelEl.innerHTML = MODEL_OPTIONS.map((m) => `<option value="${m.id}">${m.label}</option>`).join('');
 
@@ -293,6 +325,24 @@ function renderAdminCatalog() {
     .map(
       (dish, idx) => `
       <tr>
+        <td>
+          <div class="admin-photo-cell">
+            ${
+              dish.photoUrl
+                ? `<img class="admin-thumb" src="${dish.photoUrl}" alt="${dish.name}" />`
+                : `<div class="admin-thumb-empty">3D</div>`
+            }
+            <label class="btn-secondary photo-upload-btn" style="padding:4px 8px;font-size:0.74rem;" title="Remplacer la photo">
+              📷
+              <input type="file" accept="image/*" data-replace-photo="${idx}" hidden />
+            </label>
+            ${
+              dish.photoUrl
+                ? `<button class="btn-secondary" style="padding:4px 7px;font-size:0.72rem;" data-reset-photo="${idx}" type="button" title="Revenir à la photo 3D">↺</button>`
+                : ''
+            }
+          </div>
+        </td>
         <td><input class="inline-input" data-edit-name="${idx}" value="${dish.name.replace(/"/g, '&quot;')}" /></td>
         <td>
           <select class="inline-input" data-edit-cat="${idx}">
@@ -324,6 +374,28 @@ function renderAdminCatalog() {
     `
     )
     .join('');
+
+  adminMenuTbodyEl.querySelectorAll('[data-replace-photo]').forEach((input) => {
+    input.addEventListener('change', async () => {
+      const idx = Number(input.dataset.replacePhoto);
+      const file = input.files?.[0];
+      if (!file) return;
+      adminMenu[idx].photoUrl = await compressImageFile(file);
+      await saveMenuItems(adminMenu);
+      renderAdminCatalog();
+      menuFeedbackEl.textContent = `Photo de "${adminMenu[idx].name}" mise à jour.`;
+    });
+  });
+
+  adminMenuTbodyEl.querySelectorAll('[data-reset-photo]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.resetPhoto);
+      delete adminMenu[idx].photoUrl;
+      await saveMenuItems(adminMenu);
+      renderAdminCatalog();
+      menuFeedbackEl.textContent = `Photo 3D par défaut restaurée pour "${adminMenu[idx].name}".`;
+    });
+  });
 
   adminMenuTbodyEl.querySelectorAll('[data-toggle-avail]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -368,12 +440,24 @@ function renderAdminWaiters() {
     .map(
       (w, idx) => `
       <span class="waiter-pill">
-        <span>${w}</span>
+        <input class="waiter-edit-input" data-edit-waiter="${idx}" value="${w.replace(/"/g, '&quot;')}" />
+        <button class="waiter-save" data-save-waiter="${idx}" type="button" title="Enregistrer le nom">✓</button>
         <button class="waiter-del" data-del-waiter="${idx}" type="button" title="Supprimer">✕</button>
       </span>
     `
     )
     .join('');
+
+  adminWaitersListEl.querySelectorAll('[data-save-waiter]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.dataset.saveWaiter);
+      const val = adminWaitersListEl.querySelector(`[data-edit-waiter="${idx}"]`).value.trim();
+      if (!val) return;
+      adminWaiters[idx] = val;
+      await saveWaiters(adminWaiters);
+      renderAdminWaiters();
+    });
+  });
 
   adminWaitersListEl.querySelectorAll('[data-del-waiter]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -412,6 +496,7 @@ formAddDish.addEventListener('submit', async (e) => {
     category,
     name,
     price,
+    photoUrl: pendingNewDishPhoto || undefined,
     prepTime: '15 min',
     calories: '—',
     tags: ['Chef'],
@@ -421,6 +506,7 @@ formAddDish.addEventListener('submit', async (e) => {
     ingredients: [{ name, detail: description }]
   });
 
+  pendingNewDishPhoto = '';
   await saveMenuItems(adminMenu);
   formAddDish.reset();
   renderAdminCatalog();

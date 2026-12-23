@@ -138,7 +138,7 @@ function renderMenu() {
           type="button"
           aria-label="Voir ${dish.name} en 3D"
         >
-          <img src="${thumbnails[dish.id]}" alt="${dish.name}" />
+          <img src="${dish.photoUrl || thumbnails[dish.id]}" alt="${dish.name}" />
           <span class="badge-3d">✦ Voir en 3D</span>
         </button>
 
